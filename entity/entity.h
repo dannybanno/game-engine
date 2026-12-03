@@ -1,12 +1,12 @@
 #pragma once
+
 #include <iostream>
-#include <ostream>
 #include <string>
+#include <string_view>
+#include <vector>
+#include <array>
 
 #include "../transform/transform.h"
-#include "../mesh/mesh.h"
-#include "../mesh_manager/mesh_manager.h"
-#include "../render_mesh/render_mesh.h"
 
 
 class Entity {
@@ -19,7 +19,7 @@ private:
     static inline int s_idGenerator {1};
     int m_entityID;
 
-    std::vector<double> velocity{1, 1};
+    std::array<double, 2> velocity{ 0, 0 };
 
     int m_meshID{};
 
@@ -44,6 +44,10 @@ public:
     }
 
     Transform& getTransform() {
+        return m_entTransform;
+    }
+
+    [[nodiscard]] const Transform& getTransform() const {
         return m_entTransform;
     }
 
@@ -78,7 +82,7 @@ public:
     [[nodiscard]] double getTransformY() const { return m_entTransform.getTransformY(); };
 
     // Velocity
-    [[nodiscard]] std::vector<double>& getVelocity() { return velocity; }
+    [[nodiscard]] std::array<double, 2>& getVelocity() { return velocity; }
     void setVelocityX(double x) { velocity[0] = x; }
     void setVelocityY(double y) { velocity[1] = y; }
 

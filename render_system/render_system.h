@@ -4,20 +4,25 @@
 #include <sstream>
 #include <string>
 
+#include "camera2d.h"
+#include "../mesh_manager/mesh_manager.h"
+
 
 class renderSystem {
 
 private:
 	GLuint m_shaderProgram{};
-	GLuint m_entityPosLocation{};
+	GLint m_modelLocation{ -1 };
+	GLint m_projectionLocation{ -1 };
+
+	GLint m_viewLocation{ -1 };
 
 public:
 
 	void init() {
 
 
-
-		std::ifstream file("../shaders/triangle.vert");
+		std::ifstream file("shaders/triangle.vert");
 
 		if (!file.is_open()) {
 			std::cout << "FAILED TO OPEN VERTEX SHADER\n";
@@ -43,7 +48,7 @@ public:
 			std::cout << "VERTEX SHADER FAILED\n";
 		}
 
-		std::ifstream fragFile("../shaders/triangle.frag");
+		std::ifstream fragFile("shaders/triangle.frag");
 
 		if (!fragFile.is_open()) {
 			std::cout << "FAILED TO OPEN FRAGMENT SHADER\n";
@@ -83,29 +88,87 @@ public:
 		glDeleteShader(vertexShader);
 		glDeleteShader(fragmentShader);
 
-		m_entityPosLocation = glGetUniformLocation(m_shaderProgram, "entityPos");
+		m_projectionLocation =
+			glGetUniformLocation(m_shaderProgram, "u_projection");
+
+		m_viewLocation = glGetUniformLocation(
+			m_shaderProgram,
+			"u_view"
+		);
+
+		m_modelLocation = glGetUniformLocation(m_shaderProgram, "u_model");
+
+		if (m_modelLocation == -1) {
+			std::cerr << "Model matrix uniform not found\n";
+		}
 
 	}
 
-	void render(const std::vector<Entity>& entityList, meshManager& meshManager){
+	void render(const std::vector<Entity>& entityList, meshManager& meshManager, const Camera2D& camera){
 
 		glClearColor(0, 0, 0, 1);
 		glClear(GL_COLOR_BUFFER_BIT);
 
 		glUseProgram(m_shaderProgram);
 
+		Mat3 view = camera.getViewMatrix();
+
+		float viewData[9] = {
+			view.m_m00, view.m_m01, view.m_m02,
+			view.m_m10, view.m_m11, view.m_m12,
+			view.m_m20, view.m_m21, view.m_m22
+		};
+
+		glUniformMatrix3fv(
+			m_viewLocation,
+			1,
+			GL_TRUE,
+			viewData
+		);
+
+		Mat3 projection = camera.getProjectionMatrix();
+
+		float projectionData[9] = {
+			projection.m_m00, projection.m_m01, projection.m_m02,
+			projection.m_m10, projection.m_m11, projection.m_m12,
+			projection.m_m20, projection.m_m21, projection.m_m22
+		};
+
+		glUniformMatrix3fv(
+			m_projectionLocation,
+			1,
+			GL_TRUE,
+			projectionData
+		);
+
 		for (const auto& entity : entityList) {
 
-			double x = entity.getTransformX();
-			double y = entity.getTransformX();
+			const renderMesh& mesh =
+				meshManager.getRenderMesh(entity.getMeshID());
 
-			const renderMesh& renderMesh = meshManager.getRenderMesh(entity.getMeshID());
+			Mat3 model = entity.getTransform().getModelMatrix();
 
-			glBindVertexArray(renderMesh.getVAO());
+			// Our Mat3 is stored in row-major order.
+			float matrixData[9] = {
+				model.m_m00, model.m_m01, model.m_m02,
+				model.m_m10, model.m_m11, model.m_m12,
+				model.m_m20, model.m_m21, model.m_m22
+			};
 
-			glUniform2f(m_entityPosLocation, x, y);
+			glUniformMatrix3fv(
+				m_modelLocation,
+				1,
+				GL_TRUE,
+				matrixData
+			);
 
-			glDrawArrays(GL_TRIANGLES, 0, renderMesh.getVertexCount());
+			glBindVertexArray(mesh.getVAO());
+
+			glDrawArrays(
+				GL_TRIANGLES,
+				0,
+				mesh.getVertexCount()
+			);
 		}
 
 	}

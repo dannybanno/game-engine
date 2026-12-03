@@ -1,104 +1,164 @@
+
 #include "application.h"
-#include <string_view>
-#include <iostream>
-#include <optional>
+
 #include <chrono>
+#include <iostream>
+#include <numbers>
+#include <vector>
 
 #include <GLFW/glfw3.h>
 
 void Application::start() {
 
-	if (!getWindow().create()) {
-		std::cout << "Couldnt create window" << std::endl;
-	}
+    // Initialise window
+    if (!getWindow().create()) {
+        std::cerr << "Couldn't create window\n";
+        return;
+    }
 
-	getScene().init();
+    int framebufferWidth = 0;
+    int framebufferHeight = 0;
 
-	Input input;
-	Application::setInputSys(input);
+    glfwGetFramebufferSize(
+        getWindow().getNativeWindow(),
+        &framebufferWidth,
+        &framebufferHeight
+    );
 
-	std::vector<float> triVerts{
-		-0.5f, -0.5f,
-		0.5f, -0.5f,
-		0.0f, 0.5f
-	};
+    glViewport(
+        0,
+        0,
+        framebufferWidth,
+        framebufferHeight
+    );
 
-	Mesh triMesh(triVerts);
+    getScene().getCamera().setViewportSize(
+        framebufferWidth,
+        framebufferHeight
+    );
 
-	getScene().createEntity("Danny", 0);
-	getScene().createEntity("Enemy", 1);
+    // Initialise scene and rendering
+    Scene& scene = getScene();
+    scene.init();
 
-	Application::setAppState(true);
-
-	while (!getWindow().shouldClose())
-	{
-		Application::update();
-		getWindow().update();
-	}
+    Input input;
+    Application::setInputSys(input);
 
 
+    std::vector<float> triVerts{
+        -0.5f, -0.5f,
+         0.5f, -0.5f,
+         0.0f,  0.5f
+    };
+
+    std::vector<float> recVerts{
+        // Triangle 1
+        -0.5f,  0.5f,
+         0.5f,  0.5f,
+         0.5f, -0.5f,
+
+         // Triangle 2
+         -0.5f,  0.5f,
+          0.5f, -0.5f,
+         -0.5f, -0.5f
+    };
+
+    const Mesh triangle(triVerts);
+    const Mesh rectangle(recVerts);
+
+    const int triangleID = scene.addMesh(triangle);
+    const int rectangleID = scene.addMesh(rectangle);
+
+    // ==========================================
+    // Entity Creation
+    // ==========================================
+
+    scene.createEntity("Danny", rectangleID);
+
+    scene.getCamera().setPosition(0.f, 0.0f);
+
+
+    Entity& entity = scene.getEntityByID(1);
+    Transform& transform = entity.getTransform();
+
+    // ==========================================
+    // Model Transformation Example
+    // ==========================================
+
+    // Entity transformation
+    transform.setTransformXY(0.0, 0.0);
+    transform.setRotation(0.0f);
+    transform.setScale(200.0f, 100.0f);
+
+    // Camera transformation
+    scene.getCamera().setPosition(0.0f, 0.0f);
+    scene.getCamera().setZoom(2.0f);
+
+    // Transform generates:
+    // Model = Translation * Rotation * Scale
+
+    // ==========================================
+    // Main Loop
+    // ==========================================
+
+    using clock = std::chrono::steady_clock;
+    m_lastTime = clock::now();
+
+    Application::setAppState(true);
+
+    while (!getWindow().shouldClose()) {
+        Application::update();
+        getWindow().update();
+    }
+
+    Application::stop();
 }
 
 void Application::update() {
 
-	// Delta Time
-	using clock = std::chrono::steady_clock;
+    using clock = std::chrono::steady_clock;
 
-	auto lastTime = clock::now();
+    // Calculate delta time
+    const auto currentTime = clock::now();
 
+    float deltaTime =
+        std::chrono::duration<float>(
+            currentTime - m_lastTime
+        ).count();
 
-	// ref to scene / input
-	Scene& scene = getScene();
-	Input& input = getInputSys();
+    m_lastTime = currentTime;
 
-	// Update Delta Time
-	auto currentTime = clock::now();
-	float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
-	lastTime = currentTime;
-	
-	if (deltaTime > 0.05f) deltaTime = 0.05f;
-	
-	Entity& entToUpdate = scene.getEntityByID(1);
-	entToUpdate.setVelocityX(1000);
+    if (deltaTime > 0.05f) {
+        deltaTime = 0.05f;
+    }
 
-	//auto inputResult = input.getInput();
-	
-	//if (inputResult.action == Input::QUIT) {
-	//	std::cout << "Exiting" << std::endl;
-	//	Application::stop();
-	//}
-	//
-	//Entity& entToUpdate = scene.getEntityByID(1);
-	//
-	//if (inputResult.action == Input::MOVE) {
-	//	if (inputResult.direction == Input::NORTH) {
-	//		std::cout << "North" << std::endl;
-	//		entToUpdate.setVelocityY(100);
-	//	}
-	//	if (inputResult.direction == Input::SOUTH) {
-	//		std::cout << "South" << std::endl;
-	//		entToUpdate.setVelocityY(-100);
-	//	}
-	//	if (inputResult.direction == Input::EAST) {
-	//		std::cout << "East" << std::endl;
-	//		entToUpdate.setVelocityX(100);
-	//	}
-	//	if (inputResult.direction == Input::WEST) {
-	//		std::cout << "West" << std::endl;
-	//		entToUpdate.setVelocityX(-100);
-	//	}
-	//	if (inputResult.action == NULL || inputResult.direction) {
-	//		entToUpdate.setVelocityX(0);
-	//		entToUpdate.setVelocityY(0);
-	//	}
-	//}
-	
-	scene.Update(deltaTime);
-	scene.Render();
-	
+    Scene& scene = getScene();
 
+    // ==========================================
+    // Entity Update
+    // ==========================================
+
+    Entity& entity = scene.getEntityByID(1);
+
+    entity.setVelocityX(0.0);
+
+    // ==========================================
+    // Scene Update & Render
+    // ==========================================
+
+    const int width = getWindow().getFramebufferWidth();
+    const int height = getWindow().getFramebufferHeight();
+
+    if (width > 0 && height > 0) {
+        scene.getCamera().setViewportSize(width, height);
+    }
+
+    scene.Render();
+
+    scene.Update(deltaTime);
+    scene.Render();
 }
 
 void Application::stop() {
-	Application::setAppState(false);
+    Application::setAppState(false);
 }

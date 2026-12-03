@@ -42,6 +42,34 @@ bool window::create() {
 
     glfwMakeContextCurrent(m_window);
 
+    glfwSetWindowUserPointer(m_window, this);
+
+    glfwSetFramebufferSizeCallback(
+        m_window,
+        [](GLFWwindow* window, int width, int height) {
+            auto* self = static_cast<class window*>(
+                glfwGetWindowUserPointer(window)
+                );
+
+            if (!self) {
+                return;
+            }
+
+            self->m_framebufferWidth = width;
+            self->m_framebufferHeight = height;
+
+            if (width > 0 && height > 0) {
+                glViewport(0, 0, width, height);
+            }
+        }
+    );
+
+    glfwGetFramebufferSize(
+        m_window,
+        &m_framebufferWidth,
+        &m_framebufferHeight
+    );
+
     if (!gladLoadGL(glfwGetProcAddress))
     {
         glfwDestroyWindow(m_window);
